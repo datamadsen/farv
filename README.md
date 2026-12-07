@@ -560,8 +560,10 @@ farv style next       # cycle: handy on a key
 farv style current
 ```
 
-Two styles are included: `sharp` (square corners, no gaps, solid panels) and
-`soft` (rounded corners, gaps, translucent panels and a floating bar).
+Included are `sharp` (square corners, no gaps, solid panels), `crisp` (slightly
+rounded, tight, solid), `soft` (rounded corners, gaps, translucent panels and a
+floating bar), `glass` (rounder and more see-through still) and `cut` (corners
+sliced off straight).
 
 #### How Styles Work
 
@@ -572,6 +574,7 @@ A style is a directory with a `style.conf` of `key = value` tokens:
 description = Rounded corners, gaps and translucent panels
 
 rounding = 14         # corner radius of windows, in pixels
+corner = round        # round: corners are curves; cut: they are sliced off straight
 gaps_in = 4           # space between neighbouring windows
 gaps_out = 8          # space between windows and the screen edge
 border = 1            # width of the window border
