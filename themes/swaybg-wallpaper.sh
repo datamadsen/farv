@@ -12,7 +12,7 @@ if ! pgrep -x swaybg &>/dev/null; then
 fi
 
 # Look for current-background in the backgrounds folder
-THEME_DIR="$XDG_CONFIG_HOME/farv/current"
+THEME_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/farv/current"
 WALLPAPER=""
 
 # Use current selection from backgrounds folder
@@ -27,5 +27,15 @@ else
   exit 0
 fi
 
-# Set wallpaper using setsid approach
+# Start a swaybg with the new wallpaper, then stop the ones that were running:
+# in that order, so that the screen never shows a moment without a wallpaper.
+OLD=$(pgrep -x swaybg)
+
 setsid swaybg -i "$WALLPAPER" -m fill >/dev/null 2>&1 &
+
+if [[ -n "$OLD" ]]; then
+  (
+    sleep 1
+    kill $OLD 2>/dev/null
+  ) >/dev/null 2>&1 &
+fi
