@@ -32,6 +32,11 @@ FARV_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/farv"
 FARV_USER_THEMES="$FARV_CONFIG_HOME/themes"
 FARV_CURRENT_LINK="$FARV_CONFIG_HOME/current"
 
+# Styles live beside the themes and are switched independently of them
+FARV_SYSTEM_STYLES="$FARV_SYSTEM_DIR/styles"
+FARV_USER_STYLES="$FARV_CONFIG_HOME/styles"
+FARV_STYLE_LINK="$FARV_CONFIG_HOME/current-style"
+
 # Source utility functions
 source "$FARV_SYSTEM_DIR/lib/utils.sh"
 
@@ -316,6 +321,7 @@ show_commands() {
   echo "  list                List available themes"
   echo "  current             Show current active theme"
   echo "  background|bg       Manage theme backgrounds"
+  echo "  style               Manage styles (the shape of things)"
   echo "  reload              Reload current active theme"
   echo "  next                Cycle to next theme"
   echo "  prev                Cycle to previous theme"
@@ -1442,6 +1448,7 @@ _farv_commands_only() {
         'current:Show current active theme'
         'background:Manage theme backgrounds'
         'bg:Manage theme backgrounds (alias for background)'
+        'style:Manage styles (the shape of things)'
         'reload:Reload current active theme'
         'next:Cycle to next theme'
         'prev:Cycle to previous theme'
@@ -1555,6 +1562,17 @@ _farv_second_arg() {
             )
             _describe 'background commands' background_commands
             ;;
+        style)
+            # Complete style subcommands
+            local -a style_commands
+            style_commands=(
+                'list:List available styles'
+                'current:Show current style'
+                'use:Switch to a style'
+                'next:Switch to the next style'
+            )
+            _describe 'style commands' style_commands
+            ;;
     esac
 }
 
@@ -1577,6 +1595,14 @@ _farv_third_arg() {
         _describe 'background files' background_files
         return 0
     fi
+
+    if [[ $words[2] == "style" && $words[3] == "use" ]]; then
+        # Complete style names for "farv style use"
+        local -a style_names
+        style_names=(${(f)"$(farv style list --plain 2>/dev/null)"})
+        _describe 'styles' style_names
+        return 0
+    fi
 }
 
 _farv "$@"
@@ -1591,6 +1617,16 @@ _farv() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
+    
+    # Handle style subcommand (before "use", which it also has)
+    if [[ ${COMP_CWORD} -ge 2 && ${COMP_WORDS[1]} == "style" ]]; then
+        if [[ ${COMP_CWORD} == 2 ]]; then
+            COMPREPLY=( $(compgen -W "list current use next" -- ${cur}) )
+        elif [[ ${COMP_CWORD} == 3 && ${prev} == "use" ]]; then
+            COMPREPLY=( $(compgen -W "$(farv style list --plain 2>/dev/null)" -- ${cur}) )
+        fi
+        return 0
+    fi
     
     # Handle use subcommand
     if [[ ${prev} == "use" ]]; then
@@ -1675,7 +1711,7 @@ _farv() {
     
     # First argument - show commands only
     if [[ ${COMP_CWORD} == 1 ]]; then
-        local commands="use list current background bg reload next prev random customize new clone pack install"
+        local commands="use list current background bg style reload next prev random customize new clone pack install"
         COMPREPLY=( $(compgen -W "${commands}" -- ${cur}) )
         return 0
     fi
@@ -1744,7 +1780,7 @@ function __farv_setup_theme_completions_for_use
         if string match -qr '^([^ ]+) \((.+)\)$' -- "$line"
             set theme_name (string replace -r ' \(.*$' '' -- "$line")
             set description (string replace -r '^[^ ]+ \(' '' -- "$line" | string replace -r '\)$' '' )
-            complete -c farv -f -n '__fish_seen_subcommand_from use' -a "$theme_name" -d "$description"
+            complete -c farv -f -n '__fish_seen_subcommand_from use; and not __fish_seen_subcommand_from style' -a "$theme_name" -d "$description"
         end
     end
 end
@@ -1757,6 +1793,7 @@ complete -c farv -f -n '__fish_is_first_token' -a 'list' -d 'List available them
 complete -c farv -f -n '__fish_is_first_token' -a 'current' -d 'Show current active theme'
 complete -c farv -f -n '__fish_is_first_token' -a 'background' -d 'Manage theme backgrounds'
 complete -c farv -f -n '__fish_is_first_token' -a 'bg' -d 'Manage theme backgrounds (alias)'
+complete -c farv -f -n '__fish_is_first_token' -a 'style' -d 'Manage styles (the shape of things)'
 complete -c farv -f -n '__fish_is_first_token' -a 'reload' -d 'Reload current active theme'
 complete -c farv -f -n '__fish_is_first_token' -a 'next' -d 'Cycle to next theme'
 complete -c farv -f -n '__fish_is_first_token' -a 'prev' -d 'Cycle to previous theme'
@@ -1819,6 +1856,13 @@ end
 
 complete -c farv -f -n '__fish_seen_subcommand_from background bg; and __fish_seen_subcommand_from set' -a '(__farv_complete_background_files)' -d 'Background files'
 
+# Complete style subcommands and, after 'use', style names
+complete -c farv -f -n '__fish_seen_subcommand_from style; and test (count (commandline -opc)) -eq 2' -a 'list' -d 'List available styles'
+complete -c farv -f -n '__fish_seen_subcommand_from style; and test (count (commandline -opc)) -eq 2' -a 'current' -d 'Show current style'
+complete -c farv -f -n '__fish_seen_subcommand_from style; and test (count (commandline -opc)) -eq 2' -a 'use' -d 'Switch to a style'
+complete -c farv -f -n '__fish_seen_subcommand_from style; and test (count (commandline -opc)) -eq 2' -a 'next' -d 'Switch to the next style'
+complete -c farv -f -n '__fish_seen_subcommand_from style; and __fish_seen_subcommand_from use' -a '(farv style list --plain 2>/dev/null)' -d 'Style'
+
 # Standard options
 complete -c farv -s l -l list -d 'List available themes'
 complete -c farv -l help -d 'Show help'
@@ -1840,6 +1884,7 @@ USAGE:
     farv list [-v|--verbose]             List all available themes
     farv current [-v|--verbose]          Show current active theme
     farv background|bg <command>         Manage theme backgrounds
+    farv style <command>                 Manage styles (the shape of things)
     farv reload                          Reload current active theme
     farv next                            Cycle to next theme
     farv prev                            Cycle to previous theme
@@ -1861,6 +1906,9 @@ EXAMPLES:
     farv background next                 Switch to next background
     farv background prev                 Switch to previous background
     farv background random               Switch to random background
+    farv style list                      List available styles
+    farv style use soft                  Switch to the soft style
+    farv style next                      Switch to the next style
     farv new dark my-theme               Create new dark theme
     farv new light my-theme              Create new light theme
     farv clone rose-pine-dawn            Clone system theme to user space
@@ -1904,7 +1952,172 @@ BACKGROUND MANAGEMENT:
 
     To add backgrounds to a theme, place images in:
     ~/.config/farv/themes/{category}/{theme}/backgrounds/
+
+STYLES:
+    A style is the shape of things, where a theme is their colour: corner
+    radius, gaps, whether panels are solid. Styles and themes are switched
+    independently of each other.
+
+    farv style list           - Show all available styles
+    farv style current        - Show the current style
+    farv style use <style>    - Switch to a style
+    farv style next           - Switch to the next style
+
+    A style is a directory with a style.conf of "key = value" tokens. The
+    current one is linked at ~/.config/farv/current-style for applications
+    to read. To add or override a style, create:
+    ~/.config/farv/styles/{style}/style.conf
 EOF
+}
+
+# ----------------------------------------------------------------------------
+# Style Management Functions
+# ----------------------------------------------------------------------------
+#
+# A style is the shape of things, where a theme is their colour: how round
+# corners are, how much room windows get, whether panels are solid. It is a
+# directory with a style.conf of "key = value" tokens (and any other file an
+# application wants to read from it). The active style is linked at
+# ~/.config/farv/current-style, apart from the theme's links, so that a style
+# and a theme can be switched independently of each other.
+
+# Print the directory of a style: the user's own wins over the system's
+find_style_path() {
+  local name="$1" dir
+  for dir in "$FARV_USER_STYLES/$name" "$FARV_SYSTEM_STYLES/$name"; do
+    if [ -d "$dir" ]; then
+      echo "$dir"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Print the names of all styles, sorted, one per line
+discover_styles() {
+  local dir style
+  for dir in "$FARV_USER_STYLES" "$FARV_SYSTEM_STYLES"; do
+    [ -d "$dir" ] || continue
+    for style in "$dir"/*/; do
+      [ -d "$style" ] && basename "$style"
+    done
+  done | sort -u
+}
+
+# Print the name of the active style
+get_current_style() {
+  [ -L "$FARV_STYLE_LINK" ] && [ -d "$FARV_STYLE_LINK" ] || return 1
+  basename "$(readlink "$FARV_STYLE_LINK")"
+}
+
+# Print the value of one token from a style's style.conf
+style_token() {
+  local file="$1/style.conf" key="$2"
+  [ -f "$file" ] || return 1
+  sed -n "s/^[[:space:]]*$key[[:space:]]*=[[:space:]]*//p" "$file" | head -n1 | sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//'
+}
+
+list_styles() {
+  local plain="$1" current style note description
+  local styles=()
+  current=$(get_current_style)
+  readarray -t styles < <(discover_styles)
+
+  if [ "$plain" = "true" ]; then
+    # names only, for scripts and completions
+    [ ${#styles[@]} -gt 0 ] && printf '%s\n' "${styles[@]}"
+    return 0
+  fi
+
+  if [ ${#styles[@]} -eq 0 ]; then
+    echo "No styles found"
+    return 1
+  fi
+
+  echo "Available styles:"
+  for style in "${styles[@]}"; do
+    note=""
+    [ -d "$FARV_USER_STYLES/$style" ] && note=" [user]"
+    description=$(style_token "$(find_style_path "$style")" description)
+    [ -n "$description" ] && note="$note - $description"
+    if [ "$style" = "$current" ]; then
+      echo "  * $style (current)$note"
+    else
+      echo "    $style$note"
+    fi
+  done
+}
+
+show_current_style() {
+  local current
+  if ! current=$(get_current_style); then
+    echo "No style is currently active" >&2
+    echo "Use 'farv style use <style>' to activate a style" >&2
+    return 1
+  fi
+  echo "$current"
+}
+
+# Run the executables that sit beside the style directories, so that
+# applications pick the new style up. A user's script replaces a system
+# script of the same name.
+run_style_scripts() {
+  local name="$1" dir script seen=" "
+  for dir in "$FARV_USER_STYLES" "$FARV_SYSTEM_STYLES"; do
+    [ -d "$dir" ] || continue
+    for script in "$dir"/*; do
+      if [ -f "$script" ] && [ -x "$script" ] && [[ "$seen" != *" $(basename "$script") "* ]]; then
+        seen+="$(basename "$script") "
+        echo "  - $(basename "$script")"
+        "$script" "$dir" "$name" "$FARV_STYLE_LINK"
+      fi
+    done
+  done
+}
+
+use_style() {
+  local name="$1" path
+  if [[ -z "$name" || "$name" == */* ]] || ! path=$(find_style_path "$name"); then
+    echo "Error: Style '$name' not found"
+    echo ""
+    list_styles
+    return 1
+  fi
+
+  mkdir -p "$FARV_CONFIG_HOME"
+  echo "Using style: $name"
+  ln -sfn "$path" "$FARV_STYLE_LINK"
+  run_style_scripts "$name"
+  echo "Switched to style: $name"
+}
+
+cycle_to_next_style() {
+  local current i
+  local styles=()
+  readarray -t styles < <(discover_styles)
+  if [ ${#styles[@]} -eq 0 ]; then
+    echo "No styles found"
+    return 1
+  fi
+
+  current=$(get_current_style)
+  for i in "${!styles[@]}"; do
+    if [ "${styles[$i]}" = "$current" ]; then
+      use_style "${styles[$(((i + 1) % ${#styles[@]}))]}"
+      return
+    fi
+  done
+  use_style "${styles[0]}"
+}
+
+show_style_usage() {
+  echo "Usage: farv style <command>"
+  echo ""
+  echo "Commands:"
+  echo "  list [--plain]  List available styles"
+  echo "  use <style>     Switch to a style"
+  echo "  current         Show current style"
+  echo "  next            Switch to the next style"
 }
 
 # ----------------------------------------------------------------------------
@@ -2313,6 +2526,42 @@ case "${1:-}" in
       echo "  next           Switch to next background"
       echo "  prev           Switch to previous background"
       echo "  random         Switch to random background"
+      exit 1
+      ;;
+  esac
+  ;;
+"style")
+  case "${2:-}" in
+    "list"|"ls")
+      if [[ "${3:-}" == "--plain" ]]; then
+        list_styles "true"
+      else
+        list_styles "false"
+      fi
+      ;;
+    "use")
+      if [[ -z "$3" ]]; then
+        echo "Usage: farv style use <style>"
+        echo ""
+        list_styles
+        exit 1
+      fi
+      use_style "$3"
+      ;;
+    "current")
+      show_current_style
+      ;;
+    "next")
+      cycle_to_next_style
+      ;;
+    "")
+      show_style_usage
+      exit 1
+      ;;
+    *)
+      echo "Error: Unknown style command '$2'"
+      echo ""
+      show_style_usage
       exit 1
       ;;
   esac

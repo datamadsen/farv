@@ -88,6 +88,13 @@ if [ -d "themes" ]; then
   done
 fi
 
+# Install system styles
+echo "[farv] Installing system styles"
+if [ -d "styles" ]; then
+  $SUDO_CMD mkdir -p "$SHARE_DIR/farv/styles"
+  $SUDO_CMD cp -r styles/* "$SHARE_DIR/farv/styles/" 2>/dev/null || true
+fi
+
 # Install utility library
 echo "[farv] Installing utility library"
 if [ -d "lib" ]; then

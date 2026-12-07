@@ -547,6 +547,99 @@ Remember to make your script executable:
 chmod +x ~/.config/farv/themes/my-wallpaper.sh
 ```
 
+### Styles
+
+A theme is colour. A style is shape: how round corners are, how much room
+windows get, whether panels are solid or let what is behind them show through.
+farv keeps the two apart, so any theme goes with any style.
+
+```bash
+farv style list       # what there is
+farv style use soft   # switch
+farv style next       # cycle: handy on a key
+farv style current
+```
+
+Two styles are included: `sharp` (square corners, no gaps, solid panels) and
+`soft` (rounded corners, gaps, translucent panels and a floating bar).
+
+#### How Styles Work
+
+A style is a directory with a `style.conf` of `key = value` tokens:
+
+```bash
+# /usr/share/farv/styles/soft/style.conf
+description = Rounded corners, gaps and translucent panels
+
+rounding = 14         # corner radius of windows, in pixels
+gaps_in = 4           # space between neighbouring windows
+gaps_out = 8          # space between windows and the screen edge
+border = 1            # width of the window border
+shadow = 1            # 1: windows cast a soft shadow
+opacity = 0.8         # how solid panels are; below 1 they show what is behind, blurred
+outline = subtle      # panel outlines: accent or subtle
+bar = floating        # attached or floating
+```
+
+`farv style use` points `~/.config/farv/current-style` at that directory and
+then runs the executables that sit beside the style directories (such as the
+included `hyprland-reload.sh`), so that applications pick the change up. The
+link is kept apart from `~/.config/farv/current/`: switching theme leaves the
+style alone, and switching style leaves the theme alone.
+
+farv does not interpret the tokens. They are a small shared vocabulary that
+your compositor, bar and launcher read as far as they understand it, and a
+style may carry any other file an application wants in its own format.
+
+#### Reading a Style
+
+Anything that can read a file can follow the style. A Lua-configured Hyprland,
+for example:
+
+```lua
+-- In ~/.config/hypr/hyprland.lua
+local style = {}
+pcall(function()
+  for line in io.lines(os.getenv("HOME") .. "/.config/farv/current-style/style.conf") do
+    local key, value = line:gsub("#.*$", ""):match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    if key then style[key] = value end
+  end
+end)
+
+hl.config({
+  general = {
+    gaps_in = tonumber(style.gaps_in),
+    gaps_out = tonumber(style.gaps_out),
+    border_size = tonumber(style.border),
+  },
+  decoration = { rounding = tonumber(style.rounding) },
+})
+```
+
+For applications that can only include a file in their own syntax, put that
+file in the style directory and include it through the link, the same way as
+with themes:
+
+```bash
+# In ~/.config/hypr/hyprland.conf
+source = ~/.config/farv/current-style/hyprland.conf
+```
+
+#### Your Own Styles
+
+Create a directory under `~/.config/farv/styles/`:
+
+```bash
+mkdir -p ~/.config/farv/styles/round
+cp /usr/share/farv/styles/soft/style.conf ~/.config/farv/styles/round/
+```
+
+A style of your own with the same name as an included one replaces it, which
+is how to adjust `soft` or `sharp` to taste. Executables placed directly in
+`~/.config/farv/styles/` run on every switch, with the directory they are in,
+the style's name and the path of the `current-style` link as arguments; one
+with the same name as an included script replaces it.
+
 ### Writing Scripts
 
 Scripts can be placed at different layers depending on their scope. For
