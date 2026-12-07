@@ -419,14 +419,12 @@ gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'
 
 ##### Claude Code
 
-Theme applied via `claude-code.sh`:
-
-```bash
-# themes/dark/claude-code.sh
-if command -v claude &>/dev/null; then
-  claude config set -g theme dark
-fi
-```
+`themes/claude-code.sh` builds a Claude Code custom theme from the active
+theme's `alacritty.toml` colours, on top of Claude Code's built-in light or dark
+preset. It writes `~/.claude/themes/farv.json` and selects it once by setting
+`"theme": "custom:farv"` in `~/.claude/settings.json`. Claude Code reloads
+custom themes when the file changes, so running sessions follow a theme switch.
+(A session started before `~/.claude/themes/` existed needs one restart.)
 
 ### How Theme Switching Works
 
